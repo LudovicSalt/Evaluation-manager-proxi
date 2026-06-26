@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free Proxi – Éval Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --red:#E0001B; --black:#111; --gray:#555; --light:#f7f7f7;
+    --border:#ddd; --white:#fff; --ok:#1a8c45; --warn:#d97706;
+    --bad:#dc2626; --ne:#888; --font:'Segoe UI',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--white);color:var(--black);min-height:100vh;}
+
+  /* ── TOPBAR ── */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:54px;border-bottom:2.5px solid var(--black);background:var(--white);position:sticky;top:0;z-index:100;}
+  .logo{display:flex;align-items:center;gap:10px;}
+  .logo-text{font-size:17px;font-weight:700;letter-spacing:-.5px;}
+  .logo-text span{color:var(--red);font-style:italic;}
+  .logo-sub{font-size:10px;color:var(--gray);letter-spacing:1px;text-transform:uppercase;}
+  .nav-tabs{display:flex;gap:4px;}
+  .nav-tab{padding:5px 14px;font-size:13px;font-weight:500;border:1.5px solid transparent;border-radius:20px;cursor:pointer;transition:all .15s;background:none;color:var(--gray);}
+  .nav-tab.active{border-color:var(--black);background:var(--black);color:var(--white);}
+  .nav-tab:hover:not(.active){border-color:var(--border);background:var(--light);color:var(--black);}
+
+  /* ── SYNC BAND ── */
+  .sync-band{display:flex;align-items:center;justify-content:space-between;padding:7px 20px;background:var(--light);border-bottom:1px solid var(--border);font-size:12px;gap:10px;flex-wrap:wrap;}
+  .sync-status{display:flex;align-items:center;gap:6px;}
+  .sync-dot{width:8px;height:8px;border-radius:50%;background:#ccc;flex-shrink:0;}
+  .sync-dot.ok{background:var(--ok);}
+  .sync-dot.err{background:var(--bad);}
+  .sync-dot.spin{background:var(--warn);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .sync-actions{display:flex;gap:6px;}
+  .sync-btn{padding:4px 10px;font-size:11px;font-weight:600;border-radius:12px;cursor:pointer;border:1.5px solid var(--black);background:var(--white);color:var(--black);transition:all .12s;}
+  .sync-btn:hover{background:var(--black);color:var(--white);}
+  .sync-btn.red{border-color:var(--red);color:var(--red);}
+  .sync-btn.red:hover{background:var(--red);color:var(--white);}
+
+  /* ── PAGES ── */
+  .page{display:none;padding:22px;max-width:880px;margin:0 auto;}
+  .page.active{display:block;}
+
+  /* ── BUTTONS ── */
+  .btn{padding:8px 18px;font-size:13px;font-weight:600;border-radius:20px;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;}
+  .btn-primary{background:var(--black);color:var(--white);border:2px solid var(--black);}
+  .btn-primary:hover{background:#333;}
+  .btn-outline{background:var(--white);color:var(--black);border:2px solid var(--black);}
+  .btn-outline:hover{background:var(--light);}
+  .btn-pdf{background:var(--red);color:var(--white);border:2px solid var(--red);}
+  .btn-pdf:hover{background:#b00014;}
+  .btn-sm{padding:5px 12px;font-size:12px;}
+  .btn-danger-sm{background:var(--red);color:var(--white);border:2px solid var(--red);padding:5px 10px;font-size:12px;font-weight:600;border-radius:12px;cursor:pointer;}
+
+  /* ── PAGE HEADER ── */
+  .page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;}
+  .page-title{font-size:23px;font-weight:700;}
+  .page-sub{font-size:13px;color:var(--gray);margin-top:2px;}
+
+  /* ── MANAGERS GRID ── */
+  .managers-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
+  .manager-card{border:2px solid var(--black);border-radius:12px;padding:18px;position:relative;background:var(--white);transition:transform .1s,box-shadow .1s;}
+  .manager-card:hover{transform:translateY(-2px);box-shadow:4px 4px 0 var(--black);}
+  .manager-avatar{width:46px;height:46px;border:2.5px solid var(--black);border-radius:50%;background:var(--light);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;margin-bottom:10px;}
+  .manager-name{font-size:15px;font-weight:700;}
+  .manager-sector{font-size:12px;color:var(--gray);margin-top:2px;}
+  .manager-evals{font-size:12px;color:var(--gray);margin-top:8px;}
+  .manager-score{position:absolute;top:14px;right:14px;font-size:19px;font-weight:800;color:var(--red);}
+  .manager-score small{font-size:10px;color:var(--gray);font-weight:400;}
+  .card-actions{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap;}
+  .add-card{border:2px dashed var(--border);border-radius:12px;padding:20px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--gray);transition:all .15s;min-height:130px;}
+  .add-card:hover{border-color:var(--red);color:var(--red);background:#fff5f5;}
+
+  /* ── MODAL ── */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center;}
+  .modal-bg.open{display:flex;}
+  .modal{background:var(--white);border:2px solid var(--black);border-radius:14px;padding:26px;width:430px;max-width:95vw;max-height:90vh;overflow-y:auto;}
+  .modal h3{font-size:17px;font-weight:700;margin-bottom:18px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px;}
+  .field input,.field select,.field textarea{width:100%;padding:9px 13px;font-size:14px;border:2px solid var(--border);border-radius:8px;outline:none;font-family:var(--font);}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--black);}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;}
+  .modal-info{background:var(--light);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12px;color:var(--gray);line-height:1.6;margin-bottom:16px;}
+  .modal-info strong{color:var(--black);}
+  .modal-info code{background:var(--border);padding:1px 5px;border-radius:4px;font-family:monospace;font-size:11px;}
+
+  /* ── EVAL ── */
+  .eval-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;padding-bottom:14px;border-bottom:2px solid var(--black);flex-wrap:wrap;gap:10px;}
+  .eval-manager-info h2{font-size:21px;font-weight:800;}
+  .eval-manager-info p{font-size:13px;color:var(--gray);margin-top:3px;}
+  .section-block{border:2px solid var(--black);border-radius:12px;margin-bottom:18px;overflow:hidden;}
+  .section-header{background:var(--black);color:var(--white);padding:11px 18px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;}
+  .section-num{width:22px;height:22px;border:2px solid var(--white);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;}
+  .section-body{padding:14px 18px;}
+  .criterion{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);}
+  .criterion:last-of-type{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+  .crit-label{font-size:13px;font-weight:600;margin-bottom:7px;}
+  .rating-group{display:flex;gap:7px;flex-wrap:wrap;}
+  .rating-btn{padding:4px 11px;font-size:12px;font-weight:600;border-radius:14px;cursor:pointer;transition:all .12s;border:1.5px solid;background:var(--white);}
+  .rating-btn.ok{border-color:var(--ok);color:var(--ok);}
+  .rating-btn.ok.selected{background:var(--ok);color:var(--white);}
+  .rating-btn.warn{border-color:var(--warn);color:var(--warn);}
+  .rating-btn.warn.selected{background:var(--warn);color:var(--white);}
+  .rating-btn.bad{border-color:var(--bad);color:var(--bad);}
+  .rating-btn.bad.selected{background:var(--bad);color:var(--white);}
+  .rating-btn.ne{border-color:var(--ne);color:var(--ne);}
+  .rating-btn.ne.selected{background:var(--ne);color:var(--white);}
+  .comment-area{margin-top:12px;border-top:1px dashed var(--border);padding-top:12px;}
+  .comment-area label,.section5-fields label{font-size:12px;font-weight:600;color:var(--gray);display:block;margin-bottom:5px;}
+  .comment-area textarea,.section5-fields textarea{width:100%;padding:9px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;resize:vertical;min-height:65px;font-family:var(--font);outline:none;}
+  .comment-area textarea:focus,.section5-fields textarea:focus{border-color:var(--black);}
+  .section5-fields{display:flex;flex-direction:column;gap:12px;}
+  .eval-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;justify-content:flex-end;}
+
+  /* ── DASHBOARD ── */
+  .dash-manager-select{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
+  .dash-manager-select select{padding:8px 12px;font-size:14px;font-weight:600;border:2px solid var(--black);border-radius:8px;outline:none;font-family:var(--font);flex:1;}
+  .kpi-row{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+  .kpi-card{flex:1;min-width:130px;border:2px solid var(--black);border-radius:12px;padding:14px;text-align:center;}
+  .kpi-val{font-size:30px;font-weight:800;color:var(--red);}
+  .kpi-lbl{font-size:11px;color:var(--gray);font-weight:500;margin-top:3px;}
+  .bar-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+  .bar-section-lbl{font-size:12px;font-weight:600;width:230px;flex-shrink:0;}
+  .bar-track{flex:1;height:18px;background:var(--light);border-radius:4px;overflow:hidden;border:1px solid var(--border);}
+  .bar-fill{height:100%;border-radius:4px;transition:width .4s;}
+  .bar-fill.good{background:var(--ok);}
+  .bar-fill.mid{background:var(--warn);}
+  .bar-fill.low{background:var(--bad);}
+  .bar-pct{font-size:12px;font-weight:700;width:34px;text-align:right;}
+  .history-list{border:2px solid var(--black);border-radius:12px;overflow:hidden;}
+  .history-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);}
+  .history-item:last-child{border-bottom:none;}
+  .history-item:hover{background:var(--light);}
+  .score-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700;}
+  .score-badge.good{background:#dcfce7;color:var(--ok);}
+  .score-badge.mid{background:#fef3c7;color:var(--warn);}
+  .score-badge.low{background:#fee2e2;color:var(--bad);}
+  .section-divider{font-size:13px;font-weight:700;margin:18px 0 10px;color:var(--gray);border-bottom:1px solid var(--border);padding-bottom:5px;}
+  .empty-state{text-align:center;padding:44px 20px;color:var(--gray);}
+  .empty-state p{font-size:14px;}
+
+  /* ── SETUP PAGE ── */
+  .setup-card{border:2px solid var(--black);border-radius:14px;padding:28px;max-width:480px;margin:0 auto;}
+  .setup-card h2{font-size:20px;font-weight:800;margin-bottom:6px;}
+  .setup-card p{font-size:13px;color:var(--gray);margin-bottom:20px;line-height:1.6;}
+  .setup-step{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px;}
+  .setup-step-num{width:26px;height:26px;border:2px solid var(--black);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;margin-top:1px;}
+  .setup-step-content{flex:1;}
+  .setup-step-content strong{font-size:13px;font-weight:700;display:block;margin-bottom:4px;}
+  .setup-step-content p{font-size:12px;color:var(--gray);margin-bottom:0;}
+  .setup-step-content a{color:var(--red);font-weight:600;}
+  .or-sep{text-align:center;font-size:13px;font-weight:700;color:var(--gray);margin:20px 0;position:relative;}
+  .or-sep::before,.or-sep::after{content:'';position:absolute;top:50%;width:40%;height:1px;background:var(--border);}
+  .or-sep::before{left:0;}
+  .or-sep::after{right:0;}
+
+  @media(max-width:600px){
+    .topbar{padding:0 12px;}
+    .logo-sub{display:none;}
+    .nav-tab{padding:4px 9px;font-size:11px;}
+    .page{padding:14px;}
+    .bar-section-lbl{width:120px;font-size:11px;}
+    .sync-band{font-size:11px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<nav class="topbar">
+  <div class="logo">
+    <svg width="34" height="34" viewBox="0 0 36 36" style="flex-shrink:0">
+      <circle cx="18" cy="18" r="16" stroke="#111" stroke-width="2.5" fill="none"/>
+      <circle cx="11" cy="18" r="4" fill="#111"/>
+      <circle cx="25" cy="12" r="4" fill="#E0001B"/>
+      <path d="M15 18 Q18 13 22 13" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="logo-text"><span>free</span> proxi</div>
+      <div class="logo-sub">Éval Manager</div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('managers')">Managers</button>
+    <button class="nav-tab" onclick="showPage('eval')">Évaluation</button>
+    <button class="nav-tab" onclick="showPage('dash')">Dashboard</button>
+    <button class="nav-tab" onclick="showPage('sync')">⚙ Sync</button>
+  </div>
+</nav>
+
+<!-- SYNC STATUS BAND -->
+<div class="sync-band" id="sync-band" style="display:none">
+  <div class="sync-status">
+    <div class="sync-dot" id="sync-dot"></div>
+    <span id="sync-label">Non connecté</span>
+  </div>
+  <div class="sync-actions">
+    <button class="sync-btn" onclick="syncPull()">⬇ Récupérer</button>
+    <button class="sync-btn" onclick="syncPush()">⬆ Envoyer</button>
+    <button class="sync-btn red" onclick="disconnectSync()">Déconnecter</button>
+  </div>
+</div>
+
+<!-- PAGE MANAGERS -->
+<div id="page-managers" class="page active">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Mes managers</div>
+      <div class="page-sub"><span id="mgr-count">0</span> manager(s)</div>
+    </div>
+    <button class="btn btn-primary" onclick="openAddManager()">+ Ajouter</button>
+  </div>
+  <div class="managers-grid" id="managers-grid"></div>
+</div>
+
+<!-- PAGE EVAL -->
+<div id="page-eval" class="page">
+  <div id="eval-empty" class="empty-state">
+    <div style="margin-bottom:16px">
+      <svg width="58" height="58" viewBox="0 0 60 60">
+        <circle cx="30" cy="30" r="27" stroke="#111" stroke-width="2.5" fill="none"/>
+        <path d="M20 30 Q30 15 40 30 Q30 45 20 30Z" stroke="#111" stroke-width="2.5" fill="none"/>
+        <circle cx="30" cy="30" r="4" fill="#E0001B"/>
+      </svg>
+    </div>
+    <p>Sélectionne un manager depuis <strong>Managers</strong><br>pour démarrer une évaluation.</p>
+  </div>
+  <div id="eval-form" style="display:none">
+    <div class="eval-header">
+      <div class="eval-manager-info">
+        <h2 id="eval-mgr-name">—</h2>
+        <p id="eval-date-display">—</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="showPage('managers')">← Retour</button>
+        <button class="btn btn-pdf btn-sm" onclick="exportPDF()">📄 PDF</button>
+        <button class="btn btn-primary btn-sm" onclick="saveEval()">✓ Enregistrer</button>
+      </div>
+    </div>
+    <div id="eval-sections"></div>
+    <div class="eval-actions">
+      <button class="btn btn-outline" onclick="showPage('managers')">Annuler</button>
+      <button class="btn btn-pdf" onclick="exportPDF()">📄 Exporter PDF</button>
+      <button class="btn btn-primary" onclick="saveEval()">✓ Enregistrer l'évaluation</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE DASHBOARD -->
+<div id="page-dash" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Dashboard</div><div class="page-sub">Suivi de progression</div></div>
+  </div>
+  <div class="dash-manager-select">
+    <select id="dash-select" onchange="renderDash()">
+      <option value="">— Choisir un manager —</option>
+    </select>
+  </div>
+  <div id="dash-content">
+    <div class="empty-state"><p>Sélectionne un manager pour voir son tableau de bord.</p></div>
+  </div>
+</div>
+
+<!-- PAGE SYNC -->
+<div id="page-sync" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Synchronisation</div><div class="page-sub">Partage entre PC et mobile</div></div>
+  </div>
+  <div id="sync-setup-connected" style="display:none">
+    <div class="setup-card">
+      <h2>✅ Connecté</h2>
+      <p>Tes données sont synchronisées avec JSONBin. Utilise les boutons <strong>Récupérer</strong> (pull) et <strong>Envoyer</strong> (push) dans la barre de statut en haut.</p>
+      <div style="margin-bottom:14px;">
+        <div class="field"><label>Bin ID actuel</label><input id="display-bin-id" readonly style="background:var(--light);font-family:monospace;font-size:13px;"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="syncPull()">⬇ Récupérer les données</button>
+        <button class="btn btn-outline" onclick="syncPush()">⬆ Envoyer mes données</button>
+        <button class="btn btn-pdf" onclick="disconnectSync()">Déconnecter</button>
+      </div>
+    </div>
+  </div>
+  <div id="sync-setup-form">
+    <div class="setup-card" style="max-width:520px">
+      <h2>Sync PC ↔ Mobile</h2>
+      <p>Pour partager tes données entre appareils, tu as besoin d'un compte <strong>JSONBin.io</strong> gratuit (5 min de configuration, une seule fois).</p>
+
+      <div class="setup-step">
+        <div class="setup-step-num">1</div>
+        <div class="setup-step-content">
+          <strong>Crée un compte gratuit</strong>
+          <p>Va sur <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> → Sign Up → confirme ton email.</p>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="setup-step-num">2</div>
+        <div class="setup-step-content">
+          <strong>Copie ta clé API</strong>
+          <p>Dans ton dashboard JSONBin : <em>API Keys</em> → copie la clé <code>X-Master-Key</code> (commence par $2b$10$).</p>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="setup-step-num">3</div>
+        <div class="setup-step-content">
+          <strong>Colle-la ci-dessous et connecte-toi</strong>
+          <p>L'app crée automatiquement un espace de stockage dédié.</p>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:8px;">
+        <label>Clé API JSONBin (X-Master-Key)</label>
+        <input id="sync-apikey" type="password" placeholder="$2b$10$..." autocomplete="off"/>
+      </div>
+
+      <div class="or-sep">ou</div>
+      <p style="font-size:13px;color:var(--gray);margin-bottom:12px;">Si tu as déjà configuré l'app sur un autre appareil, colle ton <strong>Bin ID</strong> pour récupérer les données existantes.</p>
+      <div class="field">
+        <label>Bin ID (optionnel — pour rejoindre un espace existant)</label>
+        <input id="sync-binid" type="text" placeholder="ex : 64a3f2bc1234567890abcdef"/>
+      </div>
+
+      <div id="sync-error" style="display:none;background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:10px;font-size:12px;color:var(--bad);margin-bottom:12px;"></div>
+      <button class="btn btn-primary" onclick="connectSync()" id="sync-connect-btn">Connecter</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Ajouter / Modifier manager -->
+<div class="modal-bg" id="modal-manager">
+  <div class="modal">
+    <h3 id="modal-mgr-title">Nouveau manager</h3>
+    <div class="field"><label>Prénom et nom *</label><input id="mgr-name" type="text" placeholder="ex : Sophie Martin"/></div>
+    <div class="field"><label>Secteur</label><input id="mgr-sector" type="text" placeholder="ex : Dijon Nord"/></div>
+    <div class="field"><label>Fonction</label><input id="mgr-role" type="text" placeholder="ex : Manager Hub"/></div>
+    <div class="field"><label>Email (optionnel)</label><input id="mgr-email" type="email" placeholder="ex : sophie.martin@free.fr"/></div>
+    <div class="field"><label>Téléphone (optionnel)</label><input id="mgr-phone" type="tel" placeholder="ex : 06 12 34 56 78"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-manager')">Annuler</button>
+      <button class="btn btn-primary" id="modal-mgr-save" onclick="saveManager()">Créer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Supprimer manager -->
+<div class="modal-bg" id="modal-delete">
+  <div class="modal">
+    <h3>Supprimer le manager</h3>
+    <p style="font-size:14px;color:var(--gray);margin-bottom:18px;">Cette action supprime définitivement le manager et toutes ses évaluations. Confirmer ?</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-delete')">Annuler</button>
+      <button class="btn btn-pdf" onclick="confirmDelete()">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  DONNÉES MÉTIER
+// ══════════════════════════════════════════════════
+const SECTIONS = [
+  { id:'s1', num:1, title:'Pilotage opérationnel', criteria:[
+    { id:'c1a', label:'Suivi des résultats (connaissance des chiffres équipe)' },
+    { id:'c1b', label:'Gestion du stock (fibre, retour Logista hebdo, swap)' },
+    { id:'c1c', label:'Gestion du hub (courses, hygiène, rangement)' },
+  ]},
+  { id:'s2', num:2, title:'Pilotage et animation managériale', criteria:[
+    { id:'c2a', label:'Lancement de journée' },
+    { id:'c2b', label:'Points individuels' },
+    { id:'c2c', label:"Réunion d'équipe" },
+  ]},
+  { id:'s3', num:3, title:'Gestion des équipes et des ressources', criteria:[
+    { id:'c3a', label:'Gestion des plannings' },
+    { id:'c3b', label:'Gestion des besoins' },
+    { id:'c3c', label:'Gestion des doublons TC' },
+  ]},
+  { id:'s4', num:4, title:'Développement des collaborateurs', criteria:[
+    { id:'c4a', label:"Suivi des plans d'accompagnement" },
+    { id:'c4b', label:"Conseillers en cours d'accompagnement" },
+  ]},
+];
+const RATINGS = [
+  { key:'ok',   label:'OK',           cls:'ok'   },
+  { key:'warn', label:'À améliorer',  cls:'warn' },
+  { key:'bad',  label:'Non conforme', cls:'bad'  },
+  { key:'ne',   label:'Non évalué',   cls:'ne'   },
+];
+
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+let state = {
+  managers: JSON.parse(localStorage.getItem('fp_managers') || '[]'),
+  evals:    JSON.parse(localStorage.getItem('fp_evals')    || '[]'),
+  currentMgrId:    null,
+  currentEval:     {},
+  editingMgrId:    null,   // null = création, sinon id manager
+  pendingDeleteId: null,
+};
+
+// SYNC CONFIG
+let syncCfg = JSON.parse(localStorage.getItem('fp_sync') || 'null');
+// syncCfg = { apiKey, binId }
+
+function saveLocal() {
+  localStorage.setItem('fp_managers', JSON.stringify(state.managers));
+  localStorage.setItem('fp_evals',    JSON.stringify(state.evals));
+}
+
+// ══════════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════════
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach((el, i) => {
+    el.classList.toggle('active', ['managers','eval','dash','sync'][i] === p);
+  });
+  document.getElementById('page-' + p).classList.add('active');
+  if (p === 'dash') renderDash();
+  if (p === 'sync') renderSyncPage();
+}
+
+// ══════════════════════════════════════════════════
+//  SYNC — JSONBin.io
+// ══════════════════════════════════════════════════
+function updateSyncBand() {
+  const band = document.getElementById('sync-band');
+  const dot  = document.getElementById('sync-dot');
+  const lbl  = document.getElementById('sync-label');
+  if (!syncCfg) { band.style.display = 'none'; return; }
+  band.style.display = 'flex';
+  dot.className = 'sync-dot ok';
+  lbl.textContent = 'Synchronisé · Bin ' + syncCfg.binId.slice(-6);
+}
+
+function setSyncLoading(msg) {
+  document.getElementById('sync-dot').className = 'sync-dot spin';
+  document.getElementById('sync-label').textContent = msg || 'Synchronisation…';
+}
+function setSyncError(msg) {
+  document.getElementById('sync-dot').className = 'sync-dot err';
+  document.getElementById('sync-label').textContent = msg;
+}
+function setSyncOk() {
+  document.getElementById('sync-dot').className = 'sync-dot ok';
+  document.getElementById('sync-label').textContent = 'Synchronisé · Bin ' + syncCfg.binId.slice(-6);
+}
+
+// Construit les headers corrects pour JSONBin v3
+// JSONBin utilise X-Master-Key pour les opérations sur bins privés
+function jsonbinHeaders(apiKey, extra) {
+  return Object.assign({
+    'Content-Type': 'application/json',
+    'X-Master-Key': apiKey,
+    'X-Access-Key': apiKey,   // certains comptes utilisent l'un ou l'autre
+  }, extra || {});
+}
+
+async function connectSync() {
+  const apiKey = document.getElementById('sync-apikey').value.trim();
+  const binId  = document.getElementById('sync-binid').value.trim();
+  const errEl  = document.getElementById('sync-error');
+  const btn    = document.getElementById('sync-connect-btn');
+  errEl.style.display = 'none';
+  if (!apiKey) { errEl.textContent = 'La clé API est obligatoire.'; errEl.style.display = 'block'; return; }
+  btn.textContent = 'Connexion…'; btn.disabled = true;
+
+  try {
+    let resolvedBinId = binId;
+    if (!resolvedBinId) {
+      // Créer un nouveau bin
+      const payload = { managers: state.managers, evals: state.evals, updatedAt: new Date().toISOString() };
+      const res = await fetch('https://api.jsonbin.io/v3/b', {
+        method: 'POST',
+        headers: Object.assign(jsonbinHeaders(apiKey), {
+          'X-Bin-Name': 'FreeProxi-EvalManager',
+          'X-Bin-Private': 'true',
+        }),
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const hint = res.status === 401
+          ? 'Clé API invalide. Vérifie que tu copies bien la clé complète depuis JSONBin → API Keys.'
+          : (err.message || 'Erreur création (HTTP ' + res.status + ')');
+        throw new Error(hint);
+      }
+      const data = await res.json();
+      resolvedBinId = data.metadata.id;
+    } else {
+      // Rejoindre un bin existant
+      const res = await fetch('https://api.jsonbin.io/v3/b/' + resolvedBinId + '/latest', {
+        headers: jsonbinHeaders(apiKey),
+      });
+      if (!res.ok) {
+        const hint = res.status === 401
+          ? 'Clé API invalide. Vérifie que tu copies bien la clé complète depuis JSONBin → API Keys.'
+          : res.status === 404
+          ? 'Bin ID introuvable. Vérifie le Bin ID copié depuis l\'autre appareil.'
+          : 'Erreur HTTP ' + res.status;
+        throw new Error(hint);
+      }
+      const data = await res.json();
+      const rec = data.record;
+      if (rec.managers) state.managers = rec.managers;
+      if (rec.evals)    state.evals    = rec.evals;
+      saveLocal(); renderManagers(); updateDashSelect();
+    }
+
+    syncCfg = { apiKey, binId: resolvedBinId };
+    localStorage.setItem('fp_sync', JSON.stringify(syncCfg));
+    updateSyncBand();
+    renderSyncPage();
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+  } finally {
+    btn.textContent = 'Connecter'; btn.disabled = false;
+  }
+}
+
+async function syncPush() {
+  if (!syncCfg) return;
+  setSyncLoading('Envoi…');
+  try {
+    const payload = { managers: state.managers, evals: state.evals, updatedAt: new Date().toISOString() };
+    const res = await fetch('https://api.jsonbin.io/v3/b/' + syncCfg.binId, {
+      method: 'PUT',
+      headers: jsonbinHeaders(syncCfg.apiKey),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + (res.status===401?' — clé API invalide':''));
+    setSyncOk();
+  } catch(e) {
+    setSyncError('Erreur envoi : ' + e.message);
+  }
+}
+
+async function syncPull() {
+  if (!syncCfg) return;
+  setSyncLoading('Récupération…');
+  try {
+    const res = await fetch('https://api.jsonbin.io/v3/b/' + syncCfg.binId + '/latest', {
+      headers: jsonbinHeaders(syncCfg.apiKey),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + (res.status===401?' — clé API invalide':''));
+    const data = await res.json();
+    const rec = data.record;
+    if (rec.managers) state.managers = rec.managers;
+    if (rec.evals)    state.evals    = rec.evals;
+    saveLocal(); renderManagers(); updateDashSelect();
+    setSyncOk();
+    alert('Données récupérées avec succès !');
+  } catch(e) {
+    setSyncError('Erreur récupération : ' + e.message);
+  }
+}
+
+function disconnectSync() {
+  if (!confirm('Déconnecter la synchronisation ? Tes données locales restent intactes.')) return;
+  syncCfg = null;
+  localStorage.removeItem('fp_sync');
+  document.getElementById('sync-band').style.display = 'none';
+  renderSyncPage();
+}
+
+function renderSyncPage() {
+  const connected = document.getElementById('sync-setup-connected');
+  const form      = document.getElementById('sync-setup-form');
+  if (syncCfg) {
+    connected.style.display = 'block';
+    form.style.display = 'none';
+    document.getElementById('display-bin-id').value = syncCfg.binId;
+  } else {
+    connected.style.display = 'none';
+    form.style.display = 'block';
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  MANAGERS
+// ══════════════════════════════════════════════════
+function renderManagers() {
+  const grid = document.getElementById('managers-grid');
+  document.getElementById('mgr-count').textContent = state.managers.length;
+  let html = '';
+  state.managers.forEach(m => {
+    const evs = state.evals.filter(e => e.mgrId === m.id);
+    const lastScore = evs.length ? evs[evs.length-1].score : null;
+    const initials  = m.name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+    const scoreColor = lastScore !== null ? (lastScore>=75?'var(--ok)':lastScore>=50?'var(--warn)':'var(--bad)') : 'var(--red)';
+    html += `<div class="manager-card">
+      <div class="manager-avatar">${initials}</div>
+      <div class="manager-name">${escHtml(m.name)}</div>
+      <div class="manager-sector">${escHtml(m.sector||'')}${m.role?' · '+escHtml(m.role):''}</div>
+      ${m.email ? `<div class="manager-evals" style="margin-top:4px">📧 ${escHtml(m.email)}</div>` : ''}
+      ${m.phone ? `<div class="manager-evals">📞 ${escHtml(m.phone)}</div>` : ''}
+      <div class="manager-evals">${evs.length} éval(s)${evs.length?' · '+new Date(evs[evs.length-1].date).toLocaleDateString('fr-FR'):''}</div>
+      ${lastScore!==null?`<div class="manager-score" style="color:${scoreColor}">${lastScore}<small>/100</small></div>`:''}
+      <div class="card-actions">
+        <button class="btn btn-primary btn-sm" onclick="startEval('${m.id}')">Évaluer</button>
+        <button class="btn btn-outline btn-sm" onclick="openEditManager('${m.id}')">✏ Modifier</button>
+        <button class="btn btn-outline btn-sm" onclick="viewDash('${m.id}')">📊</button>
+        <button class="btn-danger-sm" onclick="askDelete('${m.id}')">✕</button>
+      </div>
+    </div>`;
+  });
+  html += `<div class="add-card" onclick="openAddManager()">
+    <div style="font-size:30px;line-height:1">＋</div>
+    <div style="font-size:13px;font-weight:600">Nouveau manager</div>
+  </div>`;
+  grid.innerHTML = html;
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function openAddManager() {
+  state.editingMgrId = null;
+  document.getElementById('modal-mgr-title').textContent = 'Nouveau manager';
+  document.getElementById('modal-mgr-save').textContent  = 'Créer';
+  ['mgr-name','mgr-sector','mgr-role','mgr-email','mgr-phone'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('modal-manager').classList.add('open');
+}
+
+function openEditManager(mgrId) {
+  const m = state.managers.find(x => x.id === mgrId);
+  if (!m) return;
+  state.editingMgrId = mgrId;
+  document.getElementById('modal-mgr-title').textContent = 'Modifier le manager';
+  document.getElementById('modal-mgr-save').textContent  = 'Enregistrer';
+  document.getElementById('mgr-name').value   = m.name   || '';
+  document.getElementById('mgr-sector').value = m.sector || '';
+  document.getElementById('mgr-role').value   = m.role   || '';
+  document.getElementById('mgr-email').value  = m.email  || '';
+  document.getElementById('mgr-phone').value  = m.phone  || '';
+  document.getElementById('modal-manager').classList.add('open');
+}
+
+function saveManager() {
+  const name = document.getElementById('mgr-name').value.trim();
+  if (!name) { alert('Le nom est obligatoire.'); return; }
+  const fields = {
+    name,
+    sector: document.getElementById('mgr-sector').value.trim(),
+    role:   document.getElementById('mgr-role').value.trim(),
+    email:  document.getElementById('mgr-email').value.trim(),
+    phone:  document.getElementById('mgr-phone').value.trim(),
+  };
+  if (state.editingMgrId) {
+    const idx = state.managers.findIndex(m => m.id === state.editingMgrId);
+    if (idx !== -1) Object.assign(state.managers[idx], fields);
+  } else {
+    state.managers.push({ id:'mgr_'+Date.now(), ...fields });
+  }
+  saveLocal(); closeModal('modal-manager'); renderManagers(); updateDashSelect();
+  if (syncCfg) syncPush();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function askDelete(mgrId) {
+  state.pendingDeleteId = mgrId;
+  document.getElementById('modal-delete').classList.add('open');
+}
+function confirmDelete() {
+  const id = state.pendingDeleteId;
+  state.managers = state.managers.filter(m => m.id !== id);
+  state.evals    = state.evals.filter(e => e.mgrId !== id);
+  saveLocal(); closeModal('modal-delete'); renderManagers(); updateDashSelect();
+  if (syncCfg) syncPush();
+}
+
+function viewDash(mgrId) {
+  document.getElementById('dash-select').value = mgrId;
+  showPage('dash');
+}
+
+// ══════════════════════════════════════════════════
+//  FORMULAIRE D'ÉVALUATION
+// ══════════════════════════════════════════════════
+function startEval(mgrId) {
+  state.currentMgrId = mgrId;
+  state.currentEval  = {};
+  const mgr = state.managers.find(m => m.id === mgrId);
+  document.getElementById('eval-mgr-name').textContent = mgr.name;
+  document.getElementById('eval-date-display').textContent =
+    'Évaluation du ' + new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('eval-empty').style.display = 'none';
+  document.getElementById('eval-form').style.display  = 'block';
+  buildEvalSections();
+  showPage('eval');
+  window.scrollTo(0,0);
+}
+
+function buildEvalSections() {
+  let html = '';
+  SECTIONS.forEach(sec => {
+    html += `<div class="section-block">
+      <div class="section-header"><div class="section-num">${sec.num}</div><div>${sec.title}</div></div>
+      <div class="section-body">`;
+    sec.criteria.forEach(c => {
+      html += `<div class="criterion">
+        <div class="crit-label">${c.label}</div>
+        <div class="rating-group">`;
+      RATINGS.forEach(r => {
+        html += `<button class="rating-btn ${r.cls}" onclick="setRating('${c.id}','${r.key}',this)">${r.label}</button>`;
+      });
+      html += `</div></div>`;
+    });
+    html += `<div class="comment-area">
+        <label>💬 Commentaire – Section ${sec.num}</label>
+        <textarea id="comment_${sec.id}" placeholder="Observations, points notables…"></textarea>
+      </div></div></div>`;
+  });
+  html += `<div class="section-block">
+    <div class="section-header"><div class="section-num">5</div><div>Amélioration continue &amp; bilan</div></div>
+    <div class="section-body"><div class="section5-fields">
+      <div><label>✅ Points positifs</label><textarea id="f_positifs" placeholder="Ce qui fonctionne bien…"></textarea></div>
+      <div><label>⚠️ Points d'amélioration</label><textarea id="f_amelioration" placeholder="Ce qui doit progresser…"></textarea></div>
+      <div><label>🎯 Actions pour la prochaine visite</label><textarea id="f_actions" placeholder="Actions à mettre en place d'ici la prochaine visite…"></textarea></div>
+    </div></div></div>`;
+  document.getElementById('eval-sections').innerHTML = html;
+}
+
+function setRating(critId, ratingKey, btn) {
+  btn.closest('.rating-group').querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.currentEval[critId] = ratingKey;
+}
+
+function collectEvalData() {
+  const data = { ratings:{ ...state.currentEval }, comments:{}, section5:{} };
+  SECTIONS.forEach(sec => {
+    const ta = document.getElementById('comment_'+sec.id);
+    if (ta) data.comments[sec.id] = ta.value;
+  });
+  ['f_positifs','f_amelioration','f_actions'].forEach(f => {
+    const el = document.getElementById(f);
+    if (el) data.section5[f] = el.value;
+  });
+  return data;
+}
+
+function calcScore(ratings) {
+  const all = Object.values(ratings).filter(v => v !== 'ne');
+  if (!all.length) return 0;
+  const pts = { ok:100, warn:50, bad:0 };
+  return Math.round(all.reduce((s,v) => s+(pts[v]||0),0) / all.length);
+}
+
+function saveEval() {
+  if (!state.currentMgrId) return;
+  const data  = collectEvalData();
+  const score = calcScore(data.ratings);
+  state.evals.push({
+    id:    'ev_'+Date.now(),
+    mgrId: state.currentMgrId,
+    date:  new Date().toISOString(),
+    score, data,
+  });
+  saveLocal(); renderManagers(); updateDashSelect();
+  if (syncCfg) syncPush();
+  alert('Évaluation enregistrée !\nScore : ' + score + '/100');
+  showPage('managers');
+}
+
+// ══════════════════════════════════════════════════
+//  EXPORT PDF
+// ══════════════════════════════════════════════════
+function exportPDF() {
+  const { jsPDF } = window.jspdf;
+  if (!jsPDF) { alert('jsPDF non disponible. Vérifie ta connexion internet.'); return; }
+  const mgr = state.managers.find(m => m.id === state.currentMgrId);
+  if (!mgr) { alert('Aucun manager sélectionné.'); return; }
+  const data  = collectEvalData();
+  const score = calcScore(data.ratings);
+  const doc   = new jsPDF({ unit:'mm', format:'a4' });
+  const W=210, M=16; let y=0;
+  function nl(n){ y+=(n||6); if(y>272){ doc.addPage(); y=18; } }
+
+  // Header
+  doc.setFillColor(17,17,17); doc.rect(0,0,W,30,'F');
+  doc.setFillColor(224,0,27); doc.rect(0,30,W,3,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(20); doc.setFont('helvetica','bolditalic');
+  doc.text('free proxi', M, 13);
+  doc.setFontSize(9); doc.setFont('helvetica','normal');
+  doc.text('Évaluation Manager  ·  ', M, 21);
+  const sc = score; const [r,g,b] = sc>=75?[26,140,69]:sc>=50?[180,100,0]:[180,30,30];
+  doc.setFillColor(r,g,b);
+  doc.roundedRect(W-M-26,8,26,14,3,3,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(12); doc.setFont('helvetica','bold');
+  doc.text(sc+'/100', W-M-13, 17, {align:'center'});
+  y=42;
+
+  // Infos manager
+  doc.setTextColor(17,17,17);
+  doc.setFontSize(16); doc.setFont('helvetica','bold');
+  doc.text(mgr.name, M, y); nl(7);
+  doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(100,100,100);
+  if (mgr.sector||mgr.role) { doc.text((mgr.sector||'')+(mgr.role?' · '+mgr.role:''), M, y); nl(5); }
+  if (mgr.email) { doc.text('Email : '+mgr.email, M, y); nl(5); }
+  if (mgr.phone) { doc.text('Tél : '+mgr.phone, M, y); nl(5); }
+  doc.text('Date : '+new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}), M, y); nl(10);
+
+  const rL={ ok:'OK', warn:'À améliorer', bad:'Non conforme', ne:'Non évalué' };
+  const rC={ ok:[26,140,69], warn:[180,90,0], bad:[180,30,30], ne:[150,150,150] };
+
+  SECTIONS.forEach(sec => {
+    doc.setFillColor(17,17,17);
+    doc.roundedRect(M,y-4,W-2*M,9,1,1,'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(9); doc.setFont('helvetica','bold');
+    doc.text(sec.num+'.  '+sec.title, M+4, y+1.5); nl(11);
+    sec.criteria.forEach(c => {
+      const v = data.ratings[c.id]||'ne';
+      doc.setTextColor(30,30,30); doc.setFontSize(8.5); doc.setFont('helvetica','normal');
+      const ll = doc.splitTextToSize('• '+c.label, W-2*M-40);
+      doc.text(ll, M+4, y);
+      doc.setTextColor(...rC[v]); doc.setFont('helvetica','bold');
+      doc.text(rL[v], W-M, y, {align:'right'});
+      nl(ll.length>1?ll.length*4.5+2:6);
+    });
+    const cmt=(data.comments[sec.id]||'').trim();
+    if(cmt){ doc.setTextColor(80,80,80); doc.setFontSize(8); doc.setFont('helvetica','italic');
+      const cl=doc.splitTextToSize('Commentaire : '+cmt,W-2*M-8); doc.text(cl,M+4,y); nl(cl.length*4.5+4); }
+    else nl(4);
+  });
+
+  doc.setFillColor(224,0,27);
+  doc.roundedRect(M,y-4,W-2*M,9,1,1,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(9); doc.setFont('helvetica','bold');
+  doc.text('5.  Amélioration continue & bilan', M+4, y+1.5); nl(11);
+
+  [['f_positifs','Points positifs'],['f_amelioration',"Points d'amélioration"],['f_actions','Actions pour la prochaine visite']].forEach(([k,lbl]) => {
+    const v=(data.section5[k]||'').trim()||'Non renseigné';
+    doc.setTextColor(30,30,30); doc.setFontSize(8.5); doc.setFont('helvetica','bold');
+    doc.text(lbl, M+4, y); nl(5);
+    doc.setFont('helvetica','normal'); doc.setTextColor(60,60,60);
+    const ll=doc.splitTextToSize(v,W-2*M-12); doc.text(ll,M+8,y); nl(ll.length*4.8+6);
+  });
+
+  const pages=doc.getNumberOfPages();
+  for(let p=1;p<=pages;p++){
+    doc.setPage(p);
+    doc.setFillColor(245,245,245); doc.rect(0,287,W,10,'F');
+    doc.setTextColor(160,160,160); doc.setFontSize(7.5); doc.setFont('helvetica','normal');
+    doc.text('free proxi  ·  Évaluation Manager  ·    ·  Document confidentiel', M, 293);
+    doc.text('Page '+p+' / '+pages, W-M, 293, {align:'right'});
+  }
+  const d=new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const n=mgr.name.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_\-]/g,'');
+  doc.save('Evaluation_Manager_'+n+'_'+d+'.pdf');
+}
+
+// ══════════════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════════════
+function updateDashSelect() {
+  const sel=document.getElementById('dash-select');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— Choisir un manager —</option>';
+  state.managers.forEach(m => {
+    const o=document.createElement('option');
+    o.value=m.id; o.textContent=m.name+(m.sector?' · '+m.sector:'');
+    if(m.id===cur) o.selected=true;
+    sel.appendChild(o);
+  });
+}
+
+function renderDash() {
+  const mgrId=document.getElementById('dash-select').value;
+  const content=document.getElementById('dash-content');
+  if(!mgrId){ content.innerHTML=`<div class="empty-state"><p>Sélectionne un manager pour voir son tableau de bord.</p></div>`; return; }
+  const mgr=state.managers.find(m=>m.id===mgrId);
+  const evs=state.evals.filter(e=>e.mgrId===mgrId).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!evs.length){ content.innerHTML=`<div class="empty-state"><p>Aucune évaluation pour <strong>${mgr.name}</strong>.<br>Lance une évaluation depuis l'onglet Managers.</p></div>`; return; }
+  const last=evs[evs.length-1];
+  const avg=Math.round(evs.reduce((s,e)=>s+e.score,0)/evs.length);
+  const best=Math.max(...evs.map(e=>e.score));
+  const trend=evs.length>1?last.score-evs[evs.length-2].score:null;
+  const tStr=trend===null?'1ère éval':trend>0?'▲ +'+trend:trend<0?'▼ '+trend:'→ stable';
+  const tColor=trend===null?'#888':trend>0?'var(--ok)':trend<0?'var(--bad)':'#888';
+
+  const sScores=SECTIONS.map(sec=>{
+    const pts={ok:100,warn:50,bad:0};
+    const vals=sec.criteria.map(c=>last.data.ratings[c.id]).filter(v=>v&&v!=='ne');
+    const pct=vals.length?Math.round(vals.reduce((s,v)=>s+(pts[v]||0),0)/vals.length):null;
+    return {title:sec.title,pct};
+  });
+
+  const bars=sScores.map(s=>{
+    if(s.pct===null) return `<div class="bar-row"><div class="bar-section-lbl">${s.title}</div><div style="font-size:12px;color:#aaa">Non évalué</div></div>`;
+    const cls=s.pct>=75?'good':s.pct>=50?'mid':'low';
+    return `<div class="bar-row">
+      <div class="bar-section-lbl">${s.title}</div>
+      <div class="bar-track"><div class="bar-fill ${cls}" style="width:${s.pct}%"></div></div>
+      <div class="bar-pct">${s.pct}%</div>
+    </div>`;
+  }).join('');
+
+  const histRows=[...evs].reverse().map(e=>{
+    const c=e.score>=75?'good':e.score>=50?'mid':'low';
+    const lbl=c==='good'?'Bon niveau':c==='mid'?'À surveiller':'En difficulté';
+    return `<div class="history-item">
+      <div>
+        <div style="font-size:13px;font-weight:700">${new Date(e.date).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'})}</div>
+        <div style="font-size:12px;color:var(--gray);margin-top:2px">${lbl}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="score-badge ${c}">${lbl}</span>
+        <span style="font-size:16px;font-weight:800;color:var(--red)">${e.score}<small style="font-size:10px;color:var(--gray);font-weight:400">/100</small></span>
+      </div>
+    </div>`;
+  }).join('');
+
+  content.innerHTML=`
+    <div style="font-size:15px;font-weight:800;margin-bottom:14px">${escHtml(mgr.name)} <span style="font-size:12px;font-weight:400;color:var(--gray)">${mgr.sector?'· '+escHtml(mgr.sector):''}</span></div>
+    <div class="kpi-row">
+      <div class="kpi-card"><div class="kpi-val">${last.score}</div><div class="kpi-lbl">Dernière visite</div></div>
+      <div class="kpi-card"><div class="kpi-val">${avg}</div><div class="kpi-lbl">Moyenne</div></div>
+      <div class="kpi-card"><div class="kpi-val">${best}</div><div class="kpi-lbl">Meilleur score</div></div>
+      <div class="kpi-card"><div class="kpi-val" style="font-size:20px;color:${tColor}">${tStr}</div><div class="kpi-lbl">Évolution</div></div>
+    </div>
+    <div class="section-divider">Résultats par section – dernière visite</div>
+    <div style="margin-bottom:16px">${bars}</div>
+    <div class="section-divider">Historique (${evs.length} éval${evs.length>1?'s':''})</div>
+    <div class="history-list">${histRows}</div>`;
+}
+
+// ══════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════
+renderManagers();
+updateDashSelect();
+updateSyncBand();
+</script>
+</body>
+</html>
